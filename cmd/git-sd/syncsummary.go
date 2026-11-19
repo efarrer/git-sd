@@ -15,6 +15,7 @@ const (
 	syncUnchanged syncAction = iota // nothing needed doing on GitHub
 	syncCreated                     // a new PR was opened
 	syncUpdated                     // its branch changed, or its title/body/base was edited
+	syncReopened                    // it was closed on GitHub and has been reopened
 )
 
 // syncResult is one PR's outcome in a sync run.
@@ -84,6 +85,8 @@ func formatSyncSummary(results []syncResult) []string {
 		switch r.Action {
 		case syncCreated:
 			lines = append(lines, fmt.Sprintf("Created PR #%d  [%s]  %s  %s", r.Number, r.StackSet, r.Title, r.URL))
+		case syncReopened:
+			lines = append(lines, fmt.Sprintf("Reopened PR #%d  [%s]  %s  %s", r.Number, r.StackSet, r.Title, r.URL))
 		case syncUpdated:
 			lines = append(lines, fmt.Sprintf("Updated PR #%d  [%s]  %s  %s", r.Number, r.StackSet, r.Title, r.URL))
 		default:

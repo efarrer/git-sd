@@ -1383,10 +1383,11 @@ func TestSDPartialMergeRetargetsNextPRBaseToMain(t *testing.T) {
 	}
 
 	// Simulate the bottom PR having already been finished (merged/consolidated)
-	// on GitHub, without fighting this repo's self-approval restriction: closing
-	// it produces the same "no longer an active branch" state git-sd's own
-	// merge.go leaves lower PRs in after a squash-merge.
+	// on GitHub, without fighting this repo's self-approval restriction: close
+	// it and let rebase retire it (a closed PR that is still assigned is
+	// reopened by sync, so rebase is what marks it finished).
 	runGit(t, repoDir, "pr", "close", partmgPRs[0])
+	runGitSD(t, repoDir, "rebase")
 
 	out = runGitSD(t, repoDir, "sync", "partmg")
 	fmt.Println(out)

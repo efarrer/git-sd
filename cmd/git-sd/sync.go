@@ -85,7 +85,7 @@ func runSync(args []string) {
 	stackBase := map[string]string{} // PR --base argument: branch name (or bare base branch for the first group)
 	pushTip := map[string]string{}   // cherry-pick base for the next group's trailer-stripped chain
 	warnedMerged := false
-	skipped := map[string]bool{} // TopLevelIDs whose PR was already MERGED/CLOSED — excluded from Stack registration
+	skipped := map[string]bool{} // TopLevelIDs whose PR was already MERGED — excluded from Stack registration
 	var results []syncResult     // what happened to each PR, for the summary
 
 	// Look up every in-scope PR's state at once (about one round trip for the
@@ -178,7 +178,7 @@ func runSync(args []string) {
 
 	type plannedGroup struct {
 		g          PRGroup
-		skip       bool   // PR already merged/closed: nothing to push
+		skip       bool   // PR already merged: nothing to push
 		branchName string // remote branch
 		tip        string // trailer-stripped tip to push
 	}
@@ -191,17 +191,18 @@ func runSync(args []string) {
 		for _, g := range remaining {
 			topMeta := m.Commits[g.TopLevelID]
 
-			// Partial Merge Handling: once this group's PR has been merged or
-			// closed (e.g. by a previous `git sd merge`), its branch is no
-			// longer active — don't re-push or re-update it, and retarget
-			// whatever comes after it back to the stack's own base branch
-			// instead of chaining onto a now-defunct branch.
+			// Partial Merge Handling: once this group's PR has been merged
+			// (e.g. by a previous `git sd merge`), its branch is no longer
+			// active — don't re-push or re-update it, and retarget whatever
+			// comes after it back to the stack's own base branch instead of
+			// chaining onto a now-defunct branch. A CLOSED PR never landed, so
+			// it is rebuilt like any other and reopened below.
 			if topMeta.PRNumber != 0 {
 				lk := prStates[topMeta.PRNumber]
 				info, err := lk.info, lk.err
 				failOnEnvError(m, err)
-				if err == nil && (info.State == "MERGED" || info.State == "CLOSED") {
-					if info.State == "MERGED" && !warnedMerged {
+				if err == nil && info.State == "MERGED" {
+					if !warnedMerged {
 						// Survivors are built on the pre-rebase base until the
 						// merged commits are dropped locally.
 						fmt.Println("Warning: some PRs are already merged but still on your local branch; run 'git sd rebase' first so the remaining PRs are built on the updated base.")
@@ -286,6 +287,7 @@ func runSync(args []string) {
 			action     syncAction
 			updateFail bool // gh pr edit failed: still recorded, but not reported
 			create     bool // PR doesn't exist yet
+			reopened   bool // PR was closed on GitHub and has been reopened
 			created    *github.PRInfo
 			createErr  error
 		}
@@ -343,6 +345,18 @@ func runSync(args []string) {
 				pg.create = true
 				continue
 			}
+			// Closed on GitHub (e.g. not ready for review) but still assigned
+			// here: the branch is pushed, so bring the PR back. If GitHub
+			// refuses (say the branch was deleted), open a new PR instead.
+			if lk := prStates[topMeta.PRNumber]; lk.err == nil && lk.info != nil && lk.info.State == "CLOSED" {
+				if err := github.ReopenPR(topMeta.PRNumber); err != nil {
+					failOnEnvError(m, err)
+					fmt.Printf("Warning: PR #%d couldn't be reopened (%v); creating a new PR\n", topMeta.PRNumber, err)
+					pg.create = true
+					continue
+				}
+				pg.reopened = true
+			}
 			// gh pr edit (~0.4 s) runs only when the title, body or base differ
 			// from what was last applied, not on every sync.
 			fingerprint := prFingerprint(title, body, prBase)
@@ -373,6 +387,9 @@ func runSync(args []string) {
 			}
 			if !pg.updateFail && pg.action == syncUnchanged && res.Pushed {
 				pg.action = syncUpdated
+			}
+			if pg.reopened {
+				pg.action = syncReopened
 			}
 		}
 

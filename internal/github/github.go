@@ -213,6 +213,12 @@ func UpdatePR(number int, title, body, base string) error {
 	return err
 }
 
+// ReopenPR reopens a closed PR.
+func ReopenPR(number int) error {
+	_, err := ghOutput("pr", "reopen", fmt.Sprintf("%d", number))
+	return err
+}
+
 // GetPRInfo retrieves PR info by URL or number.
 func GetPRInfo(selector string) (*PRInfo, error) {
 	out, err := ghOutput("pr", "view", selector, "--json", "number,url,state,baseRefName,mergeCommit")
