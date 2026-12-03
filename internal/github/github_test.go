@@ -79,6 +79,28 @@ esac
 	}
 }
 
+// Newer gh versions print a "hint:" block to stderr whenever `gh api` reads a
+// pull request. The poll response must be parsed from stdout alone, or every
+// poll fails with "invalid character 'h' after top-level value".
+func TestMergeStackPollIgnoresStderrHint(t *testing.T) {
+	withFakeGH(t, `
+case "$*" in
+  *merge-async/*)
+    echo '{"status":"merged","details":{"sha":"deadbeef"}}'
+    echo 'hint: if you need to wait for this pull request, use gh event listen' >&2
+    exit 0
+    ;;
+  *merge-async*)
+    echo '{"status":"pending","details":{"uuid":"abc-123"}}'
+    exit 0
+    ;;
+esac
+`)
+	if err := MergeStack(42); err != nil {
+		t.Fatalf("expected MergeStack to ignore a stderr hint while polling, got: %v", err)
+	}
+}
+
 func TestMergeStackFailedSurfacesBranchProtectionMessage(t *testing.T) {
 	withFakeGH(t, `
 case "$*" in

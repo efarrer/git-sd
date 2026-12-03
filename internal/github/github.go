@@ -521,7 +521,8 @@ func pollStackMerge(number int, uuid string) (*mergeAsyncResult, error) {
 	deadline := time.Now().Add(maxWait)
 	interval := minInterval
 	for {
-		out, err := ghCombined("api", path)
+		// stdout only: gh may print a "hint:" block to stderr, which is not JSON.
+		out, err := ghOutput("api", path)
 		if err != nil {
 			if IsEnvError(err) {
 				return nil, err
