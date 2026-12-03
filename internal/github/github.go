@@ -362,6 +362,58 @@ func OpenPRsBasedOn(branch string) ([]int, error) {
 	return numbers, nil
 }
 
+// OpenPRBases returns the numbers of open PRs grouped by their base branch,
+// from a single gh call. sync checks it before deleting finished branches,
+// since deleting a PR's base branch makes GitHub close that PR.
+func OpenPRBases() (map[string][]int, error) {
+	out, err := ghOutput("pr", "list", "--state", "open", "--limit", "1000", "--json", "number,baseRefName")
+	if err != nil {
+		if IsEnvError(err) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("gh pr list failed: %w", err)
+	}
+	var prs []struct {
+		Number      int    `json:"number"`
+		BaseRefName string `json:"baseRefName"`
+	}
+	if err := json.Unmarshal(out, &prs); err != nil {
+		return nil, fmt.Errorf("parsing gh pr list output: %w", err)
+	}
+	bases := map[string][]int{}
+	for _, pr := range prs {
+		bases[pr.BaseRefName] = append(bases[pr.BaseRefName], pr.Number)
+	}
+	return bases, nil
+}
+
+// DeleteRemoteBranches deletes branches from the given remote in one push.
+// git refuses the whole push if any ref is already gone, so that case falls
+// back to deleting one at a time, which tolerates a missing branch.
+func DeleteRemoteBranches(remote string, branches []string) error {
+	if len(branches) == 0 {
+		return nil
+	}
+	if err := ensureReady(); err != nil {
+		return err
+	}
+	cmd := exec.Command("git", "push", remote, "--delete")
+	cmd.Args = append(cmd.Args, branches...)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if strings.Contains(string(out), "remote ref does not exist") {
+		for _, b := range branches {
+			if err := DeleteRemoteBranch(remote, b); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return fmt.Errorf("git push --delete failed: %w\nOutput: %s", err, pushHint(string(out)))
+}
+
 // DeleteRemoteBranch deletes a branch from the given remote. A branch that
 // is already gone (e.g. GitHub auto-deleted it on merge) is not an error.
 func DeleteRemoteBranch(remote, branch string) error {

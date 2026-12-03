@@ -461,30 +461,43 @@ func runSync(args []string) {
 	// push or base-edit error), and PRs outside git-sd may be based on the
 	// branch too, so GitHub is asked directly before each deletion; if it
 	// can't answer, the branch stays queued (fail safe).
-	var stillPending []metadata.PendingDeletion
+	var stillPending, toDelete []metadata.PendingDeletion
 	deleted := 0
+	var basedOn map[string][]int
+	var basesErr error
+	basesRead := false // one gh call answers "which open PRs use this base" for every branch
 	for _, pd := range m.PendingBranchDeletions {
 		if setName != "" && pd.StackSet != setName {
 			stillPending = append(stillPending, pd)
 			continue
 		}
-		dependents, err := github.OpenPRsBasedOn(pd.Branch)
-		if err != nil {
-			failOnEnvError(m, err)
-			fmt.Printf("Warning: could not check for PRs based on %s, keeping it (will retry next sync): %v\n", pd.Branch, err)
+		if !basesRead {
+			basedOn, basesErr = github.OpenPRBases()
+			basesRead = true
+		}
+		if basesErr != nil {
+			failOnEnvError(m, basesErr)
+			fmt.Printf("Warning: could not check for PRs based on %s, keeping it (will retry next sync): %v\n", pd.Branch, basesErr)
 			stillPending = append(stillPending, pd)
 			continue
 		}
-		if len(dependents) > 0 {
+		if dependents := basedOn[pd.Branch]; len(dependents) > 0 {
 			fmt.Printf("Warning: keeping finished branch %s — open PR(s) %s are still based on it (will retry next sync)\n", pd.Branch, formatPRList(dependents))
 			stillPending = append(stillPending, pd)
 			continue
 		}
-		if err := github.DeleteRemoteBranch(remote, pd.Branch); err != nil {
-			fmt.Printf("Warning: could not delete branch %s (will retry next sync): %v\n", pd.Branch, err)
-			stillPending = append(stillPending, pd)
+		toDelete = append(toDelete, pd)
+	}
+	if len(toDelete) > 0 {
+		names := make([]string, len(toDelete))
+		for i, pd := range toDelete {
+			names[i] = pd.Branch
+		}
+		if err := github.DeleteRemoteBranches(remote, names); err != nil {
+			fmt.Printf("Warning: could not delete %d finished branch(es) (will retry next sync): %v\n", len(names), err)
+			stillPending = append(stillPending, toDelete...)
 		} else {
-			deleted++
+			deleted += len(names)
 		}
 	}
 	m.PendingBranchDeletions = stillPending

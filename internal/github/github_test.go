@@ -204,3 +204,59 @@ exit 1
 		t.Fatalf("expected ErrAsyncMergeUnavailable on a 404, got: %v", err)
 	}
 }
+
+// withFakeGHAndGit is withFakeGH plus a fake "git" that appends its argv to
+// $GITLOG and behaves as gitScript says.
+func withFakeGHAndGit(t *testing.T, ghScript, gitScript string) (gitLog string) {
+	t.Helper()
+	dir := t.TempDir()
+	gitLog = filepath.Join(dir, "git.log")
+	t.Setenv("GITLOG", gitLog)
+	for name, body := range map[string]string{"gh": ghScript, "git": "echo \"$*\" >> \"$GITLOG\"\n" + gitScript} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+	resetForTests()
+	t.Cleanup(resetForTests)
+	return gitLog
+}
+
+const fakeGHLogin = `case "$*" in "api user"*) echo me ;; esac`
+
+func TestDeleteRemoteBranchesIsOnePush(t *testing.T) {
+	log := withFakeGHAndGit(t, fakeGHLogin, `exit 0`)
+	if err := DeleteRemoteBranches("origin", []string{"a", "b", "c"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(log)
+	if string(got) != "push origin --delete a b c\n" {
+		t.Fatalf("expected one batched push, git was called as:\n%s", got)
+	}
+}
+
+func TestDeleteRemoteBranchesFallsBackWhenOneIsGone(t *testing.T) {
+	log := withFakeGHAndGit(t, fakeGHLogin, `
+case "$*" in
+  "push origin --delete a b c"|"push origin --delete b")
+    echo "error: unable to delete 'b': remote ref does not exist" >&2; exit 1 ;;
+esac
+`)
+	if err := DeleteRemoteBranches("origin", []string{"a", "b", "c"}); err != nil {
+		t.Fatalf("a branch that is already gone must not be an error: %v", err)
+	}
+	got, _ := os.ReadFile(log)
+	want := "push origin --delete a b c\npush origin --delete a\npush origin --delete b\npush origin --delete c\n"
+	if string(got) != want {
+		t.Fatalf("expected batch then per-branch fallback, git was called as:\n%s", got)
+	}
+}
+
+func TestOpenPRBasesGroupsByBase(t *testing.T) {
+	withFakeGH(t, `echo '[{"number":1,"baseRefName":"x"},{"number":2,"baseRefName":"y"},{"number":3,"baseRefName":"x"}]'`)
+	got, err := OpenPRBases()
+	if err != nil || len(got["x"]) != 2 || got["x"][0] != 1 || got["x"][1] != 3 || len(got["y"]) != 1 || len(got["z"]) != 0 {
+		t.Fatalf("OpenPRBases() = %v, %v; want x:[1 3] y:[2]", got, err)
+	}
+}
