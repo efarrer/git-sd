@@ -662,3 +662,139 @@ func TestSDSyncSeveralNamedSetsInOnePush(t *testing.T) {
 		t.Errorf("expected 3 PRs created in total, got %d", n)
 	}
 }
+
+// withFakeMerge puts a wrapper in front of the fake gh that answers GitHub's
+// async stack-merge endpoint: each submit logs MERGE_START <pr>, takes 0.4 s,
+// logs MERGE_END <pr> and reports "merged" (or "failed" if <ghLog>.fail-<pr>
+// exists). Every other call goes to the original fake.
+func (e *batchPushEnv) withFakeMerge() {
+	e.t.Helper()
+	gh := filepath.Join(e.pathDir, "gh")
+	if err := os.Rename(gh, gh+".orig"); err != nil {
+		e.t.Fatal(err)
+	}
+	wrapper := fmt.Sprintf(`#!/bin/sh
+case "$*" in
+  *"--method PUT"*merge-async*)
+    pr=$(echo "$*" | sed -n 's|.*pulls/\([0-9][0-9]*\)/merge-async.*|\1|p')
+    echo "MERGE_START $pr" >> %[1]q
+    sleep 0.4
+    echo "MERGE_END $pr" >> %[1]q
+    if [ -e %[1]q.fail-$pr ]; then echo '{"status":"failed","details":{"message":"boom"}}'; exit 0; fi
+    echo '{"status":"merged","details":{"sha":"abc"}}'
+    exit 0 ;;
+esac
+exec %[2]q "$@"
+`, e.ghLog, gh+".orig")
+	if err := os.WriteFile(gh, []byte(wrapper), 0755); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// mergeOverlap returns how many merges were submitted before the first one
+// finished, and the PRs whose merge was submitted at all.
+func (e *batchPushEnv) mergeOverlap() (peak int, prs []string) {
+	inFlight := 0
+	for _, l := range e.lines(e.ghLog) {
+		switch {
+		case strings.HasPrefix(l, "MERGE_START "):
+			inFlight++
+			peak = max(peak, inFlight)
+			prs = append(prs, strings.TrimPrefix(l, "MERGE_START "))
+		case strings.HasPrefix(l, "MERGE_END "):
+			inFlight--
+		}
+	}
+	return
+}
+
+// TestSDMergeSeveralNamedSetsOneAfterAnother merges two of three independent
+// sets by name: the merges run one after another in the order given (the
+// second is not submitted until the first has finished), the third set is left
+// alone, and the output shows each set. Bad arguments and a set that cannot be
+// merged stop everything before any merge is submitted; one merge that GitHub
+// rejects does not stop the next.
+func TestSDMergeSeveralNamedSetsOneAfterAnother(t *testing.T) {
+	t.Parallel()
+	e := newBatchPushEnv(t)
+	e.withFakeMerge()
+	for _, c := range []string{"Commit A", "Commit B", "Commit C", "Commit D"} {
+		e.commitFile(strings.ReplaceAll(c, " ", "_")+".txt", c)
+	}
+	// "three" is assigned but never synced, so it has no PR.
+	if out, err := e.sd("assign", "one:0", "two:1", "three:2", "four:3"); err != nil {
+		t.Fatalf("assign: %v\n%s", err, out)
+	}
+	if out, err := e.sd("sync", "one", "two", "four"); err != nil {
+		t.Fatalf("sync: %v\n%s", err, out)
+	}
+
+	// Planning failures abort before anything is merged.
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"merge", "two", "three"}, "no PRs found for stack set 'three'"},
+		{[]string{"merge", "two", "typo"}, "no PRs found for stack set 'typo'"},
+		{[]string{"merge", "--all", "two"}, "--all cannot be combined with set names"},
+		{[]string{"merge", "two", "four", "--upto", "0"}, "--upto limits a single set"},
+	} {
+		out, err := e.sd(c.args...)
+		if err == nil || !strings.Contains(out, c.want) {
+			t.Errorf("%v: want a failure mentioning %q, got err=%v\n%s", c.args, c.want, err, out)
+		}
+		if strings.Contains(out, "Merging stack set") {
+			t.Errorf("%v must not start any merge:\n%s", c.args, out)
+		}
+	}
+	if _, prs := e.mergeOverlap(); len(prs) != 0 {
+		t.Fatalf("nothing should have been submitted yet, got %v", prs)
+	}
+
+	out, err := e.sd("merge", "four", "two", "two")
+	if err != nil {
+		t.Fatalf("merge four two: %v\n%s", err, out)
+	}
+	peak, prs := e.mergeOverlap()
+	if len(prs) != 2 || peak != 1 {
+		t.Errorf("expected 2 merges, one at a time (peak 1), got %d merges, peak %d: %v", len(prs), peak, prs)
+	}
+	want := []string{
+		"Merging stack set 'four' up to PR #",
+		"Merge completed successfully.",
+		"Merging stack set 'two' up to PR #",
+		"Merge completed successfully.",
+		"Run 'git sd rebase'",
+	}
+	rest := out
+	for _, w := range want {
+		i := strings.Index(rest, w)
+		if i < 0 {
+			t.Fatalf("want %q (in this order) in:\n%s", w, out)
+		}
+		rest = rest[i+len(w):]
+	}
+	if strings.Contains(out, "stack set 'one'") {
+		t.Errorf("the set that was not named must be left alone:\n%s", out)
+	}
+
+	// One rejected merge: the other still goes through, and the exit status is 1.
+	// (PR numbers follow concurrent creation, so read two's from the output.)
+	_, after, ok := strings.Cut(out, "Merging stack set 'two' up to PR #")
+	if !ok {
+		t.Fatalf("no PR number for set two in:\n%s", out)
+	}
+	twoPR, _, _ := strings.Cut(after, "...")
+	if err := os.WriteFile(e.ghLog+".fail-"+twoPR, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	out, err = e.sd("merge", "one", "two")
+	if err == nil {
+		t.Fatalf("a rejected merge must make the command fail:\n%s", out)
+	}
+	for _, want := range []string{"Error: stack set 'two': ", "boom", "Merge completed successfully.", "Run 'git sd rebase'"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %q in:\n%s", want, out)
+		}
+	}
+}

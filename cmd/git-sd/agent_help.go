@@ -289,16 +289,19 @@ sync
     git sd sync feat-a hotfix  sync 'feat-a' and 'hotfix' together
 
 merge
-  Usage:       git sd merge [<set-name>] [--upto <index>] | --all
+  Usage:       git sd merge [<set-name>...] [--upto <index>] | --all
   Arguments:
-    <set-name>      required unless --all is given
+    <set-name>...   one or more sets, required unless --all is given; a
+                    repeated name counts once. Several sets are merged one
+                    after another, in the order given.
     --upto <index>  optional; limits the merge to the BOTTOM PREFIX of the
                     set — top-level commits with physical index <= <index>.
-                    Cannot be combined with --all. Every group at or below
-                    the target must already have a PR (be synced), or the
-                    command errors asking you to sync first.
+                    One set only: cannot be combined with --all or several
+                    set names. Every group at or below the target must
+                    already have a PR (be synced), or the command errors
+                    asking you to sync first.
     --all           merge every Stack Set (each up to its own top); cannot
-                    combine with --upto.
+                    combine with --upto or set names.
   Behavior:    Submits the top-most in-range PR to GitHub's async
                stack-merge API, which atomically merges every PR up through
                it, retargeting everything above onto the new base
@@ -310,16 +313,23 @@ merge
                drop the merged commits locally and retire their metadata;
                their remote branches are deleted by the next 'sync'.
   Output:      "Merging stack set '<name>' up to PR #<n>...", "Merge
-               completed successfully." per set (or, with --all, per set
-               that succeeds — failures print "Skipping stack set '<name>':
-               <reason>" and processing continues), then a final line
-               telling you to run 'git sd rebase' to drop the merged
-               commits locally.
-  Errors:      No set name and no --all; --upto combined with --all;
-               --upto given a non-integer or negative value; --upto's cap
-               below the first synced group.
+               completed successfully." per set, then a final line telling
+               you to run 'git sd rebase' to drop the merged commits
+               locally. A named set whose GitHub merge fails prints "Error:
+               stack set '<name>': <reason>", the remaining sets are still
+               merged, and the exit status is 1. With --all, a set that
+               cannot be merged prints "Skipping stack set '<name>':
+               <reason>", the rest go ahead, and the exit status is 1 only
+               if none merged.
+  Errors:      No set name and no --all; --upto combined with --all or with
+               several sets; --all combined with set names; --upto given a
+               non-integer or negative value; --upto's cap below the first
+               synced group. For named sets, if any set cannot be merged
+               (no PRs, an un-synced group below the target), every reason
+               is printed and NOTHING is merged (exit status 1).
   Examples:
     git sd merge feat-a
+    git sd merge feat-a hotfix   merge both sets, one after the other
     git sd merge feat-a --upto 1
     git sd merge --all
 

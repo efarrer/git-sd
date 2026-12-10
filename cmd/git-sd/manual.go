@@ -131,7 +131,7 @@ COMMANDS
               PR's title, body and base are sent to GitHub only when they
               changed since the last sync.
 
-       merge [<set-name>] [--upto <index>] | --all
+       merge [<set-name>...] [--upto <index>] | --all
               Submits the top-most in-range PR to GitHub's native async stack-
               merge API, which atomically merges every PR up through it and
               retargets everything above it onto the new base. Approval/CI
@@ -142,13 +142,18 @@ COMMANDS
               --upto index
                      Limit the merge to the bottom prefix of the set: top-level
                      commits with physical index <= index.  Every group at or
-                     below the target must already be synced. Cannot combine
-                     with --all.
+                     below the target must already be synced. Applies to one
+                     set only: cannot combine with --all or several set-names.
 
               --all  Merge every Stack Set, each up to its own top. Cannot
-                     combine with --upto.
+                     combine with --upto or set-names.
 
-              A set-name is required unless --all is given.
+              One or more set-names are required unless --all is given. Several
+              sets are merged one after another, in the order given. Every
+              named set is checked first: if any cannot be merged, nothing is
+              merged and each reason is printed. If GitHub rejects one set's
+              merge, the remaining sets are still merged and the exit status
+              is 1.
 
        rebase [--rollback [<n>] | --list]
               Reconciles the local branch after PRs have landed, however they
