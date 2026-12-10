@@ -562,3 +562,103 @@ func TestSDSyncKeepsTheStackUnlessItMustChange(t *testing.T) {
 		t.Errorf("a longer chain must be unstacked and registered again: %d unstack, %d create", unstacks, creates)
 	}
 }
+
+// TestSDSyncSeveralNamedSetsInOnePush syncs two of four independent Stack Sets
+// by name: both go out in a single push and their PRs are created
+// concurrently, while the other two sets are left alone. A repeated name counts
+// once, and bad arguments fail before anything is pushed or created.
+func TestSDSyncSeveralNamedSetsInOnePush(t *testing.T) {
+	t.Parallel()
+	e := newBatchPushEnv(t)
+	for _, c := range []string{"Commit A", "Commit B", "Commit C", "Commit D"} {
+		e.commitFile(strings.ReplaceAll(c, " ", "_")+".txt", c)
+	}
+	if out, err := e.sd("assign", "one:0", "two:1", "three:2", "four:3"); err != nil {
+		t.Fatalf("assign: %v\n%s", err, out)
+	}
+
+	// Bad arguments: non-zero exit, a clear error, and nothing pushed or created.
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"sync", "--all", "two"}, "--all cannot be combined with set names."},
+		{[]string{"sync", "two", "--all"}, "--all cannot be combined with set names."},
+		{[]string{"sync", "two", "typo"}, "no Stack Set named 'typo'."},
+		{[]string{"sync", "typo"}, "no Stack Set named 'typo'."},
+	} {
+		out, err := e.sd(c.args...)
+		if err == nil || !strings.Contains(out, c.want) {
+			t.Errorf("%v: want a failure mentioning %q, got err=%v\n%s", c.args, c.want, err, out)
+		}
+	}
+	if n := len(e.lines(e.pushLog)); n != 0 {
+		t.Errorf("bad arguments must not push, got %d pushes", n)
+	}
+	if n := len(e.ghCalls("pr create")); n != 0 {
+		t.Errorf("bad arguments must not create PRs, got %d", n)
+	}
+
+	out, err := e.sd("sync", "two", "three")
+	if err != nil {
+		t.Fatalf("sync two three: %v\n%s", err, out)
+	}
+	if n := len(e.lines(e.pushLog)); n != 1 {
+		t.Errorf("expected the 2 named sets in 1 push, got %d pushes", n)
+	}
+	creates := e.ghCalls("pr create")
+	if len(creates) != 2 {
+		t.Fatalf("expected 2 PRs created, got %d: %v", len(creates), creates)
+	}
+	for _, letter := range []string{"b", "c"} {
+		name, _ := e.remoteBranch("commit-" + letter + "-")
+		if name == "" {
+			t.Fatalf("remote branch for commit %s is missing", letter)
+		}
+		found := false
+		for _, c := range creates {
+			if strings.Contains(c, "--head "+name) && strings.Contains(c, "--base main ") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no PR on base main was created for %s: %v", name, creates)
+		}
+	}
+	for _, letter := range []string{"a", "d"} {
+		if name, _ := e.remoteBranch("commit-" + letter + "-"); name != "" {
+			t.Errorf("set not named in the sync must not be pushed, found %s", name)
+		}
+	}
+	inFlight, peak := 0, 0
+	for _, l := range e.lines(e.ghLog) {
+		switch l {
+		case "CREATE_START":
+			inFlight++
+			peak = max(peak, inFlight)
+		case "CREATE_END":
+			inFlight--
+		}
+	}
+	if peak < 2 {
+		t.Errorf("expected the two PR creations to overlap, peak in flight was %d", peak)
+	}
+	status, err := e.sd("status")
+	if err != nil {
+		t.Fatalf("status: %v\n%s", err, status)
+	}
+	if strings.Count(status, "/pull/") != 2 {
+		t.Errorf("exactly the two named sets should have PRs:\n%s", status)
+	}
+
+	// A repeated name counts once: one more PR, in one more push.
+	if out, err := e.sd("sync", "one", "one"); err != nil {
+		t.Fatalf("sync one one: %v\n%s", err, out)
+	}
+	if n := len(e.lines(e.pushLog)); n != 2 {
+		t.Errorf("expected 2 pushes in total, got %d", n)
+	}
+	if n := len(e.ghCalls("pr create")); n != 3 {
+		t.Errorf("expected 3 PRs created in total, got %d", n)
+	}
+}

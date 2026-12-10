@@ -8,6 +8,7 @@ import (
 	"github.com/efarrer/git-sd/internal/ui"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -15,9 +16,9 @@ import (
 // operation is a `sync` or `merge` that is running in this repository, written
 // to <git dir>/sd/operation.json for `status` to read from another terminal.
 type operation struct {
-	Command string    `json:"command"`       // "sync" or "merge"
-	PID     int       `json:"pid"`           // the running process
-	Set     string    `json:"set,omitempty"` // the Stack Set being processed; empty means every set
+	Command string    `json:"command"`        // "sync" or "merge"
+	PID     int       `json:"pid"`            // the running process
+	Sets    []string  `json:"sets,omitempty"` // the Stack Sets being processed; empty means every set
 	Started time.Time `json:"started"`
 }
 
@@ -54,15 +55,15 @@ func operationPath() (string, error) {
 	return filepath.Join(dir, operationFileName), nil
 }
 
-// beginOperation records that this process is running command for set ("" =
+// beginOperation records that this process is running command for sets (none =
 // every set). It is best effort: failing to write the file only means `status`
 // won't show Syncing, never that the command fails.
-func beginOperation(command, set string) {
+func beginOperation(command string, sets []string) {
 	path, err := operationPath()
 	if err != nil {
 		return
 	}
-	data, err := json.Marshal(operation{Command: command, PID: os.Getpid(), Set: set, Started: time.Now()})
+	data, err := json.Marshal(operation{Command: command, PID: os.Getpid(), Sets: sets, Started: time.Now()})
 	if err != nil || os.MkdirAll(filepath.Dir(path), 0o755) != nil {
 		return
 	}
@@ -128,7 +129,7 @@ func activeOperation() *operation {
 
 // affects reports whether the operation is processing stackSet.
 func (o *operation) affects(stackSet string) bool {
-	return o != nil && stackSet != "" && (o.Set == "" || o.Set == stackSet)
+	return o != nil && stackSet != "" && (len(o.Sets) == 0 || slices.Contains(o.Sets, stackSet))
 }
 
 // withOperation is the marker a commit of an assigned Stack Set shows while an

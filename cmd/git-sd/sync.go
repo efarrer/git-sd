@@ -11,19 +11,79 @@ import (
 	"sync"
 )
 
-func runSync(args []string) {
-	setName := ""
-	if len(args) > 0 && args[0] != "--all" {
-		setName = args[0]
+// knownStackSets lists the Stack Sets `sync` can be asked about: sets that have
+// commits, leftovers waiting to be dissolved, and sets whose finished branches
+// are still queued for deletion (a set can be gone from both of the first two
+// after `rebase` retires its last commit, and `git sd sync <set>` is then how
+// its remote branches get deleted).
+func knownStackSets(m *metadata.Metadata) map[string]bool {
+	known := map[string]bool{}
+	for _, sn := range m.StackSetNames() {
+		known[sn] = true
 	}
-	beginOperation("sync", setName) // lets `status` in another terminal show Syncing
-	defer endOperation()
+	for sn := range m.StackSets {
+		known[sn] = true
+	}
+	for _, pd := range m.PendingBranchDeletions {
+		if pd.StackSet != "" {
+			known[pd.StackSet] = true
+		}
+	}
+	return known
+}
 
+// syncScope is the set of Stack Set names a sync covers; nil means every set.
+type syncScope map[string]bool
+
+// has reports whether the sync covers the Stack Set.
+func (s syncScope) has(name string) bool { return s == nil || s[name] }
+
+// names lists the covered sets, sorted, for the operation lock (none = every set).
+func (s syncScope) names() []string {
+	if s == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(s))
+}
+
+// parseSyncArgs turns `sync`'s arguments into a scope: none or "--all" is every
+// set, otherwise the named sets (a name given twice counts once). known holds
+// the Stack Sets that exist; a name outside it, or "--all" mixed with names, is
+// an error, so a typo never silently syncs less than was asked for.
+func parseSyncArgs(args []string, known map[string]bool) (syncScope, error) {
+	if len(args) == 0 {
+		return nil, nil
+	}
+	if slices.Contains(args, "--all") {
+		if len(args) > 1 {
+			return nil, fmt.Errorf("--all cannot be combined with set names.")
+		}
+		return nil, nil
+	}
+	scope := syncScope{}
+	for _, name := range args {
+		if !known[name] {
+			return nil, fmt.Errorf("no Stack Set named '%s'.", name)
+		}
+		scope[name] = true
+	}
+	return scope, nil
+}
+
+func runSync(args []string) {
 	m, err := metadata.Load()
 	if err != nil {
 		fmt.Printf("Error: could not load the metadata: %v\n", err)
 		exitCleanly(1)
 	}
+
+	scope, err := parseSyncArgs(args, knownStackSets(m))
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+		exitCleanly(1)
+	}
+	beginOperation("sync", scope.names()) // lets `status` in another terminal show Syncing
+	defer endOperation()
 
 	baseBranch, remote, since, err := git.ResolveBaseBranch()
 	if err != nil {
@@ -57,7 +117,7 @@ func runSync(args []string) {
 		referenced[sn] = true
 	}
 	for _, sn := range slices.Sorted(maps.Keys(m.StackSets)) {
-		if setName != "" && sn != setName {
+		if !scope.has(sn) {
 			continue
 		}
 		if referenced[sn] {
@@ -92,7 +152,7 @@ func runSync(args []string) {
 	// whole stack) instead of one at a time inside the loop below.
 	var prNumbers []int
 	for _, g := range groups {
-		if setName != "" && g.StackSet != setName {
+		if !scope.has(g.StackSet) {
 			continue
 		}
 		if n := m.Commits[g.TopLevelID].PRNumber; n != 0 {
@@ -103,7 +163,7 @@ func runSync(args []string) {
 	// trip as the PR states.
 	var stackNumbers []int
 	for _, sn := range m.StackSetNames() {
-		if setName != "" && sn != setName {
+		if !scope.has(sn) {
 			continue
 		}
 		if n := m.StackSets[sn].StackNumber; n != 0 {
@@ -139,7 +199,7 @@ func runSync(args []string) {
 	// as sync always used to, and re-register it in Pass 2.
 	registered := map[string][]int{} // sets whose Stack was read and is kept: its PR numbers, bottom to top
 	for _, sn := range m.StackSetNames() {
-		if setName != "" && sn != setName {
+		if !scope.has(sn) {
 			continue
 		}
 		sm := m.StackSets[sn]
@@ -170,7 +230,7 @@ func runSync(args []string) {
 	// last good tip, exactly as if every group had been handled one at a time.
 	var remaining []PRGroup
 	for _, g := range groups {
-		if setName != "" && g.StackSet != setName {
+		if !scope.has(g.StackSet) {
 			continue
 		}
 		remaining = append(remaining, g)
@@ -467,7 +527,7 @@ func runSync(args []string) {
 	var basesErr error
 	basesRead := false // one gh call answers "which open PRs use this base" for every branch
 	for _, pd := range m.PendingBranchDeletions {
-		if setName != "" && pd.StackSet != setName {
+		if !scope.has(pd.StackSet) {
 			stillPending = append(stillPending, pd)
 			continue
 		}
@@ -526,7 +586,7 @@ func runSync(args []string) {
 	}
 
 	for _, sn := range m.StackSetNames() {
-		if setName != "" && sn != setName {
+		if !scope.has(sn) {
 			continue
 		}
 		current := setPRNumbers[sn]

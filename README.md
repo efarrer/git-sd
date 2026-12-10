@@ -53,7 +53,7 @@ man page.)
 
 ### Basic Workflow
 1. **Assign:** Group commits into a Stack Set: `git sd assign feat-a:0-2` (`git sd status` shows the indices; commits get their `git-sd-id` trailer automatically, here or in `move` and `fixup`).
-2. **Sync:** Create/Update GitHub PRs: `git sd sync feat-a`.
+2. **Sync:** Create/Update GitHub PRs: `git sd sync feat-a`. Several sets can be synced in one command, in parallel: `git sd sync feat-a hotfix`.
 3. **Address PR feedback:** Make the fix (it lands at `HEAD`), then `git sd fixup <target-index>` to attach it as the next sub-commit of that PR — no index/rank math required.
 4. **Merge:** Merge approved PRs in the stack on GitHub: `git sd merge feat-a` (your local branch is untouched).
 5. **Reconcile:** after PRs land (via `git sd merge` or GitHub's UI), `git sd rebase` drops the landed commits from your branch and retires their tracking; the next `git sd sync` deletes their remote branches. Safe to run at any point, even mid-stack, since a Stack Set can keep growing after a partial merge (see SPEC.md's "Living Stack Sets"). `git sd rebase --rollback` undoes it.

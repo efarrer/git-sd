@@ -242,9 +242,12 @@ fixup
     git sd fixup 0        attach HEAD as the next sub-commit of index 0's PR
 
 sync
-  Usage:       git sd sync [<set-name> | --all]
-  Arguments:   Optional. Omitted or "--all": process every Stack Set. A
-               specific <set-name>: process only that one.
+  Usage:       git sd sync [<set-name>... | --all]
+  Arguments:   Optional. Omitted or "--all": process every Stack Set. One or
+               more <set-name>s: process only those, together in ONE run (all
+               branches in one push, new PRs created in parallel); a repeated
+               name counts once. "--all" with a name, or a name that is not
+               a Stack Set, is an error: nothing is synced, exit status 1.
   Behavior:    Three passes: (0) dissolve finished sets (an existing GitHub
                Stack of a live set is kept, and only torn down just before
                a PR's base must change), (1) cherry-pick each group's
@@ -283,6 +286,7 @@ sync
   Examples:
     git sd sync              sync every Stack Set
     git sd sync feat-a       sync only 'feat-a'
+    git sd sync feat-a hotfix  sync 'feat-a' and 'hotfix' together
 
 merge
   Usage:       git sd merge [<set-name>] [--upto <index>] | --all
@@ -470,7 +474,7 @@ notify-test
 TYPICAL AGENT WORKFLOW
   1. git sd status                    inspect current commits/state
   2. git sd assign <name>:<indices>   group commits into a Stack Set
-  3. git sd sync <name>               push branches, create/update PRs
+  3. git sd sync <name>...            push branches, create/update PRs
   4. git sd status                    confirm PR URLs and review state
   5. git sd merge <name>              once approved (respects branch protection);
                                       GitHub only, local branch untouched

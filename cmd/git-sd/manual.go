@@ -114,14 +114,18 @@ COMMANDS
               which can genuinely conflict if content depends on physical order.
               Tracks any untracked commits in range first.
 
-       sync [<set-name> | --all]
+       sync [<set-name>... | --all]
               Synchronizes local branch state with GitHub: pushes each Stack
               Set's branch(es) and creates/updates its PR(s), then registers the
               set's PR chain as a GitHub Stack (once it has 2+ PRs). Also
               deletes the remote branches of commits retired by rebase or merge
               (after retargeting surviving PRs), and dissolves a Stack Set none
               of whose commits remain. Omitted or --all processes every Stack
-              Set; a specific set-name processes only that one. After the passes
+              Set; one or more set-names process only those sets, together in
+              one run (every branch in one push, new PRs created in parallel),
+              so syncing several sets costs little more than syncing one. A
+              repeated name counts once; --all with a name, or a name that is
+              not a Stack Set, is an error and syncs nothing. After the passes
               it lists what changed, one line per PR created or updated (number,
               Stack Set, title, URL), then the number of PRs left unchanged. A
               PR's title, body and base are sent to GitHub only when they

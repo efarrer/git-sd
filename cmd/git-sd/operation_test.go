@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -47,9 +48,9 @@ func TestBeginAndEndOperation(t *testing.T) {
 	if op := activeOperation(); op != nil {
 		t.Fatalf("no operation should be active in a fresh repo, got %+v", op)
 	}
-	beginOperation("sync", "feat-a")
+	beginOperation("sync", []string{"feat-a", "feat-b"})
 	op := activeOperation()
-	if op == nil || op.Command != "sync" || op.Set != "feat-a" || op.PID != os.Getpid() {
+	if op == nil || op.Command != "sync" || !slices.Equal(op.Sets, []string{"feat-a", "feat-b"}) || op.PID != os.Getpid() {
 		t.Fatalf("expected our sync of feat-a, got %+v", op)
 	}
 	endOperation()
@@ -61,7 +62,7 @@ func TestBeginAndEndOperation(t *testing.T) {
 
 func TestExitReleasesTheLockButNotSomeoneElses(t *testing.T) {
 	inTempRepo(t)
-	beginOperation("merge", "")
+	beginOperation("merge", nil)
 	path, _ := operationPath()
 	// Another process took over the file: ours must leave it alone.
 	writeOperation(t, operation{Command: "sync", PID: os.Getpid() + 1, Started: time.Now()})
@@ -112,7 +113,8 @@ func TestStaleLocksAreIgnoredAndRemoved(t *testing.T) {
 
 func TestOperationAffects(t *testing.T) {
 	all := &operation{Command: "sync"}
-	one := &operation{Command: "sync", Set: "feat-a"}
+	one := &operation{Command: "sync", Sets: []string{"feat-a"}}
+	two := &operation{Command: "sync", Sets: []string{"feat-a", "feat-b"}}
 	cases := []struct {
 		name string
 		op   *operation
@@ -123,6 +125,9 @@ func TestOperationAffects(t *testing.T) {
 		{"an operation on every set", all, "feat-a", true},
 		{"an operation on one set, that set", one, "feat-a", true},
 		{"an operation on one set, another set", one, "feat-b", false},
+		{"an operation on two sets, the first", two, "feat-a", true},
+		{"an operation on two sets, the second", two, "feat-b", true},
+		{"an operation on two sets, a third set", two, "feat-c", false},
 		{"commits with no Stack Set are never affected", all, "", false},
 	}
 	for _, c := range cases {

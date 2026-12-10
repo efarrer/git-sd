@@ -42,7 +42,11 @@ func runMerge(args []string) {
 		exitCleanly(1)
 	}
 
-	beginOperation("merge", setName) // lets `status` in another terminal show Syncing
+	var opSets []string
+	if setName != "" {
+		opSets = []string{setName}
+	}
+	beginOperation("merge", opSets) // lets `status` in another terminal show Syncing
 	defer endOperation()
 
 	m, err := metadata.Load()
