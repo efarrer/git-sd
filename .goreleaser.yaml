@@ -1,0 +1,28 @@
+version: 2
+project_name: git-sd
+
+builds:
+  - id: git-sd
+    main: ./cmd/git-sd
+    binary: git-sd
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: [-s -w]
+
+# No version in the archive name, so both .../releases/latest/download/<name>
+# and .../releases/download/<tag>/<name> work (install.sh relies on this).
+archives:
+  - formats: [tar.gz]
+    name_template: "git-sd_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+# Attach install.sh to every release, so
+# https://github.com/efarrer/git-sd/releases/latest/download/install.sh is always
+# the script that belongs to the newest release.
+release:
+  extra_files:
+    - glob: install.sh
