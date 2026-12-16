@@ -52,6 +52,12 @@ func ColorEnabled(configured string, getenv func(string) string, isTerminal bool
 	return true
 }
 
+// StderrIsTerminal reports whether standard error is a terminal.
+func StderrIsTerminal() bool {
+	info, err := os.Stderr.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
 // StdoutIsTerminal reports whether standard output is a terminal (a character
 // device), as opposed to a pipe or a file.
 func StdoutIsTerminal() bool {

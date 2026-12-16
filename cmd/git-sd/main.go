@@ -21,6 +21,10 @@ func main() {
 	}
 	switch command {
 	case "status", "assign", "sync", "move", "fixup", "merge", "rebase":
+		defer showUpdateNotice(true) // after the command's own output; runs before ringWatch and the timing report
+	}
+	switch command {
+	case "status", "assign", "sync", "move", "fixup", "merge", "rebase":
 		if reconcilePending() {
 			if command != "status" {
 				fmt.Printf("Error: %s\n", pendingInProgressMsg)
@@ -48,6 +52,8 @@ func main() {
 		runWatch(os.Args[2:])
 	case "notify-test":
 		runNotifyTest(os.Args[2:])
+	case "__update-check": // hidden: started in the background by showUpdateNotice
+		runUpdateCheck()
 	case "--version", "version":
 		fmt.Println(versionString())
 	case "help", "--help":

@@ -147,6 +147,7 @@ PR States:
 - `sd.status.legend` [true|false]: Always show the status emoji legend in 'status'. (Default: false)
 - `sd.status.columns` [string]: Comma-separated list of columns for 'git sd status'. (Default: "Icon,Status,Index,Stack Set,git-sd-id,Hash,Message,PR")
 - `sd.status.color` [true|false]: Color the `Status` word in `git sd status` by state (green approved; red failing, conflict or changes requested; yellow waiting, running, draft, unknown or unsynced; dim merged, closed, untracked or ready). (Default: true.) Color is only ever used when standard output is a terminal, so piped or redirected output, and anything a script or agent parses, is always plain. It is also off when the `NO_COLOR` environment variable is set to a non-empty value (see no-color.org) or `TERM` is `dumb`. Only the word is colored, never the icon, so alignment is unaffected.
+- `sd.update-check` [true|false]: Tell the user when a newer release of git-sd exists (see "Update notice" below). Off when `CI` is set in the environment. (Default: true)
 - `sd.watch.notify-command` [string]: Shell command run by `git sd watch` for each change it sees (the change's details are passed in `GIT_SD_*` environment variables; `git sd notify-test` shows them and tries the command). (Default: none; the terminal bell still rings on a terminal.)
 - `sd.watch.min-interval` [duration]: The fastest `git sd watch` poll, used at start and after any change; a number of seconds or a Go duration such as `5s` or `300ms`. (Default: 5s)
 - `sd.watch.max-interval` [duration]: The slowest poll while nothing changes (20 s at most while CI is running); not shorter than the minimum. (Default: 60s)
@@ -248,6 +249,12 @@ To set values for all projects (home config), use `git config --global <key> <va
 
 ### 10. `git sd --version` (also `git sd version`)
 - **Output:** one line, `git-sd <version>`, exit status 0, no repository or `gh` needed. The version is the release tag without its leading `v` (tag `v0.1.0` prints `git-sd 0.1.0`), set at build time by the release build. A build without that setting prints the version Go records in the binary: the module version for a `go install` build, and for a build in a git checkout a version derived from the tag (`0.2.0` exactly on a tag, otherwise a pseudo-version such as `0.2.1-0.20261216223024-ecca7a8b2360`, with `+dirty` for uncommitted changes). Only `go run` and builds with no version information print `git-sd dev`. It is deliberately not repeated in `help` or `--agent`.
+
+### Update notice
+- After `status`, `assign`, `sync`, `move`, `fixup`, `merge` and `rebase` complete successfully, and once at the start of `watch`, git-sd prints one line on **standard error** if a newer release than the running one is known: `A new version of git-sd is available: <current> → <latest> (https://github.com/efarrer/git-sd/releases/latest)`, with the first part in yellow when color is enabled (same rules as `sd.status.color`, plus: the stream is standard error). Standard output is never touched, so the "one line of output" contract holds.
+- It is shown at most once every 24 hours, only when standard error is a terminal, and never when `sd.update-check` is `false` or `CI` is set. A failed command shows nothing.
+- It is only about clean release versions (`X.Y.Z`): a `dev` build, a checkout build (a pseudo-version or `+dirty`) and any pre-release never see it.
+- The check never delays a command. The notice is read from a cache (`git-sd/update.json` in the user's cache directory, per user, not per repository). When the last check is 24 hours old, the command starts a detached `git sd __update-check` (hidden command) that asks `api.github.com` for the latest release and stores its tag, then exits; the notice appears from the next command on. `watch` shows the notice from the cache but does not start a check. Any failure is silent and retried the next day.
 
 ## Future Considerations
 - Advanced conflict resolution within stacks.

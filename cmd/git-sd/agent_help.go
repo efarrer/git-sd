@@ -505,6 +505,7 @@ CONFIGURATION (git config; see 'git config' for project scope, 'git config
   sd.status.legend    [true|false]  default false
   sd.status.columns   [string]      default "Icon,Status,Index,Stack Set,git-sd-id,Hash,Message,PR"
   sd.status.color     [true|false]  default true (terminal only; NO_COLOR/TERM=dumb turn it off)
+  sd.update-check     [true|false]  default true (a daily new-version notice on stderr, terminal only)
   sd.watch.notify-command [string]  default none (run per change by 'git sd watch')
   sd.watch.min-interval   [duration] default 5s (number of seconds, or e.g. 300ms)
   sd.watch.max-interval   [duration] default 60s

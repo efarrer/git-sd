@@ -11,12 +11,15 @@ import (
 // in a git checkout), or "dev" when there is none (`go run`).
 var version = "dev"
 
-func versionString() string {
+func versionString() string { return "git-sd " + currentVersion() }
+
+// currentVersion is the running version without a leading "v".
+func currentVersion() string {
 	v := version
 	if v == "dev" {
 		if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
 			v = bi.Main.Version
 		}
 	}
-	return "git-sd " + strings.TrimPrefix(v, "v")
+	return strings.TrimPrefix(v, "v")
 }

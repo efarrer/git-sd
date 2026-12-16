@@ -613,6 +613,7 @@ func runWatch(args []string) {
 		fmt.Printf("Error: watch takes no arguments, got '%s'\n", args[0])
 		exitCleanly(1)
 	}
+	showUpdateNotice(false) // from the cache only: watch runs for hours and does not refresh it
 	columns, err := statusColumns(git.ConfigGetWithDefault("sd.status.columns", defaultStatusColumns))
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)

@@ -251,6 +251,13 @@ CONFIGURATION
               true. Only used when standard output is a terminal, and off when
               NO_COLOR is set or TERM is dumb.
 
+       sd.update-check
+              [true|false] Print a notice, at most once a day, when a newer
+              git-sd release exists. Default: true. The notice goes to standard error
+              after a command's output, only when that is a terminal, and never
+              when CI is set. The check itself runs in the background and never
+              delays a command.
+
        sd.watch.notify-command
               [string] Shell command run by watch for each change, with the set,
               the PR's place in it and the new state in GIT_SD_TITLE and
