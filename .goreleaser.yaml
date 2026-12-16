@@ -9,7 +9,7 @@ builds:
     goos: [linux, darwin]
     goarch: [amd64, arm64]
     flags: [-trimpath]
-    ldflags: [-s -w]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
 
 # No version in the archive name, so both .../releases/latest/download/<name>
 # and .../releases/download/<tag>/<name> work (install.sh relies on this).

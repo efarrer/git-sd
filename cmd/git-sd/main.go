@@ -48,6 +48,8 @@ func main() {
 		runWatch(os.Args[2:])
 	case "notify-test":
 		runNotifyTest(os.Args[2:])
+	case "--version", "version":
+		fmt.Println(versionString())
 	case "help", "--help":
 		fmt.Print(manualText())
 	case "-h":
