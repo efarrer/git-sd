@@ -26,7 +26,7 @@ const (
 	operationFileName = "operation.json"
 	// maxOperationAge bounds how long a lock is believed even if its PID is
 	// alive, in case the PID was reused after a crash. A merge waits at most
-	// 5 minutes for GitHub, so two hours is far beyond any real run.
+	// 15 minutes for GitHub, so two hours is far beyond any real run.
 	maxOperationAge = 2 * time.Hour
 )
 

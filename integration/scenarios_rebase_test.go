@@ -36,7 +36,7 @@ func mergeViaGitHub(t *testing.T, dir, prNumber, method string) {
 	if !submitted {
 		t.Fatalf("could not submit PR #%s for a %s merge: %v", prNumber, method, lastErr)
 	}
-	for range 60 {
+	for range 180 { // 15 minutes: GitHub's async merge has taken ~6 minutes under load
 		if prState(t, dir, prNumber) == "MERGED" {
 			return
 		}

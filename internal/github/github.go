@@ -561,12 +561,13 @@ func submitStackMerge(number int) (*mergeAsyncResult, error) {
 // pollStackMerge polls a pending async merge to a terminal state, backing off
 // from 500ms up to a 2s ceiling between attempts (rather than a flat 2s) so
 // the common case of a merge completing quickly returns sooner, while the
-// overall wait is still capped at maxWait (5 minutes) — GitHub documents a
-// stack merge can take "a few minutes", and a 2 minute cap made merge give up on
-// merges GitHub was still processing.
+// overall wait is still capped at maxWait (15 minutes) — GitHub documents a
+// stack merge can take "a few minutes", and caps of 2 and then 5 minutes made
+// merge report an error for merges GitHub then completed (seen at ~6 minutes
+// under load).
 func pollStackMerge(number int, uuid string) (*mergeAsyncResult, error) {
 	path := fmt.Sprintf("repos/{owner}/{repo}/pulls/%d/merge-async/%s", number, uuid)
-	const maxWait = 5 * time.Minute
+	const maxWait = 15 * time.Minute
 	const minInterval = 500 * time.Millisecond
 	const maxInterval = 2 * time.Second
 
