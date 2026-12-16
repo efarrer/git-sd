@@ -247,7 +247,7 @@ To set values for all projects (home config), use `git config --global <key> <va
     - The macOS example has been run and confirmed to show a notification; the Linux and Windows ones use each platform's standard tool but have not been run by the author.
 
 ### 10. `git sd --version` (also `git sd version`)
-- **Output:** one line, `git-sd <version>`, exit status 0, no repository or `gh` needed. The version is the release tag without its leading `v` (tag `v0.1.0` prints `git-sd 0.1.0`), set at build time by the release build. A `go install` build prints the module version it was installed at, and a build from a checkout prints `git-sd dev`. It is deliberately not repeated in `help` or `--agent`.
+- **Output:** one line, `git-sd <version>`, exit status 0, no repository or `gh` needed. The version is the release tag without its leading `v` (tag `v0.1.0` prints `git-sd 0.1.0`), set at build time by the release build. A build without that setting prints the version Go records in the binary: the module version for a `go install` build, and for a build in a git checkout a version derived from the tag (`0.2.0` exactly on a tag, otherwise a pseudo-version such as `0.2.1-0.20261216223024-ecca7a8b2360`, with `+dirty` for uncommitted changes). Only `go run` and builds with no version information print `git-sd dev`. It is deliberately not repeated in `help` or `--agent`.
 
 ## Future Considerations
 - Advanced conflict resolution within stacks.

@@ -6,8 +6,9 @@ import (
 )
 
 // version is set by the release build (-ldflags "-X main.version=..."), without
-// the tag's leading "v". A build without it reports the module version recorded
-// by `go install`, or "dev" for a checkout build.
+// the tag's leading "v". A build without it reports the version Go records in
+// the binary (the module version for `go install`; a tag-derived pseudo-version
+// in a git checkout), or "dev" when there is none (`go run`).
 var version = "dev"
 
 func versionString() string {
