@@ -104,7 +104,6 @@ func TestMain(m *testing.M) {
 		os.RemoveAll(tmpDir)
 		os.Exit(1)
 	}
-	os.RemoveAll(tmpDir)
 
 	// A local --mirror clone of testRepo that newTestRepo's per-test clones
 	// borrow objects from (via `git clone --reference`), so parallel test
@@ -116,6 +115,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		fmt.Printf("Error creating mirror dir: %v\n", err)
 		os.RemoveAll(binDir)
+		os.RemoveAll(tmpDir)
 		os.Exit(1)
 	}
 	fmt.Printf("Creating local mirror of %s at %s...\n", testRepo, mirrorDir)
@@ -124,6 +124,7 @@ func TestMain(m *testing.M) {
 	if out, err := mirrorCmd.CombinedOutput(); err != nil {
 		fmt.Printf("Error mirroring repo: %v\n%s\n", err, string(out))
 		os.RemoveAll(binDir)
+		os.RemoveAll(tmpDir)
 		os.RemoveAll(mirrorDir)
 		os.Exit(1)
 	}
@@ -132,6 +133,17 @@ func TestMain(m *testing.M) {
 	fmt.Println("Running integration tests...")
 	code := m.Run()
 
+	// Scenarios leave their PRs and branches behind. After a passing run sweep
+	// them, reusing the sanitize clone; after a failure keep them to inspect
+	// (the next run's sanitize clears them).
+	if code == 0 {
+		if err := sanitizeRepo(tmpDir); err != nil {
+			fmt.Printf("Error cleaning up test repository: %v\n", err)
+			code = 1
+		}
+	}
+
+	os.RemoveAll(tmpDir)
 	os.RemoveAll(mirrorDir)
 	os.RemoveAll(binDir)
 	os.Exit(code)
