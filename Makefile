@@ -12,7 +12,7 @@ vet:
 	$(GO) vet ./...
 
 test:
-	$(GO) test $(if $(filter 1,$(VERBOSE)),-v) -count=1 -parallel 8 -timeout 90m $(if $(RUN),-run $(RUN)) $(PKG)
+	$(GO) test $(if $(filter 1,$(VERBOSE)),-v) -count=1 -parallel 4 -timeout 90m $(if $(RUN),-run $(RUN)) $(PKG)
 
 check: vet build
 
