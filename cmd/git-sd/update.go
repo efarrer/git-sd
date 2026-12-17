@@ -111,7 +111,7 @@ func showUpdateNotice(refresh bool) {
 		if ui.ColorEnabled(git.ConfigGetWithDefault("sd.status.color", ""), os.Getenv, true) {
 			line = ui.Colorize(ui.ColorYellow, line)
 		}
-		fmt.Fprintf(os.Stderr, "\n%s (%s)\n", line, latestReleaseURL)
+		fmt.Fprintf(os.Stderr, "\n%s\nRun 'git sd --update' to install it (release notes: %s)\n", line, latestReleaseURL)
 		c.NotifiedAt = now
 		writeUpdateCache(c)
 	}
@@ -126,29 +126,42 @@ func showUpdateNotice(refresh bool) {
 	}
 }
 
-// runUpdateCheck is the hidden `git sd __update-check`: ask GitHub for the
-// latest release and store it. Any failure is silent; tomorrow's check retries.
-func runUpdateCheck() {
+// latestRelease asks GitHub for the newest release and returns its version
+// without the leading "v".
+func latestRelease() (string, error) {
 	client := http.Client{Timeout: 10 * time.Second}
 	req, err := http.NewRequest("GET", latestReleaseAPI, nil)
 	if err != nil {
-		return
+		return "", err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "git-sd")
 	resp, err := client.Do(req)
 	if err != nil {
-		return
+		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("GitHub answered %s", resp.Status)
+	}
 	var rel struct {
 		TagName string `json:"tag_name"`
 	}
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&rel) != nil {
-		return
+	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
+		return "", err
 	}
 	latest := strings.TrimPrefix(rel.TagName, "v")
 	if !releaseVersion.MatchString(latest) {
+		return "", fmt.Errorf("the latest release tag %q is not a version", rel.TagName)
+	}
+	return latest, nil
+}
+
+// runUpdateCheck is the hidden `git sd __update-check`: ask GitHub for the
+// latest release and store it. Any failure is silent; tomorrow's check retries.
+func runUpdateCheck() {
+	latest, err := latestRelease()
+	if err != nil {
 		return
 	}
 	c := readUpdateCache()

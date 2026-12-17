@@ -54,6 +54,8 @@ func main() {
 		runNotifyTest(os.Args[2:])
 	case "__update-check": // hidden: started in the background by showUpdateNotice
 		runUpdateCheck()
+	case "--update":
+		runUpdate(os.Args[2:])
 	case "--version", "version":
 		fmt.Println(versionString())
 	case "help", "--help":
@@ -93,6 +95,7 @@ Commands:
               branch (local only; backed up, auto-rolls back on conflict)
                 Options: --rollback [<n>] (restore backup n, 1 = newest),
                 --list (show backups)
+  --update    Install the latest release over this git-sd (macOS/Linux)
   watch       Watch the PRs' GitHub state and notify when it changes (runs
               until you stop it with Ctrl-C; read-only)
   notify-test Send a sample notification through sd.watch.notify-command and

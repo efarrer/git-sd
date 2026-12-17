@@ -202,6 +202,16 @@ COMMANDS
               finds a change). It still announces what it finds as usual, so a
               change that status just showed may be announced too.
 
+       --update
+              Installs the latest release over the running git-sd (macOS and
+              Linux, amd64 and arm64): downloads the release archive, checks its
+              SHA-256 against the release's checksums, and replaces the binary
+              atomically. Prints "git-sd <version> is already the latest
+              release." if there is nothing newer. It does not check how git-sd
+              was installed, only that its directory is writable; a git-sd
+              installed by a package manager should be updated by it. A running
+              'git sd watch' keeps the old version until restarted.
+
        notify-test [--from state] [--to state] [--offline] [--list]
               Try sd.watch.notify-command without waiting for a real change. It
               builds a sample notification the way watch does (a made-up PR
