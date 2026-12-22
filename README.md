@@ -36,6 +36,10 @@ This works because the two pieces of work are independent, and git-sd checks tha
 - **Git:** Any version works. Git >= 2.38 is used when available (real content-based rename detection for stack-set-assignment validation); older git falls back to an equivalent plumbing-based check with a minor rename-detection fidelity gap — see DEVELOPMENT.md's "Git Version Compatibility."
 
 ### Installation
+Three ways: the install script, a download from the releases page, or `go install`.
+
+#### Install script
+
 Prebuilt binary (macOS or Linux, amd64 or arm64). This installs the latest
 release; the script checks the download against the release's checksums and
 installs `git-sd` to `~/.local/bin` (set `INSTALL_DIR` to change it, and make
@@ -48,7 +52,13 @@ To install a specific release instead (pre-releases are only reachable this way)
 curl -fsSL https://github.com/efarrer/git-sd/releases/download/v0.1.0/install.sh | sh -s -- v0.1.0
 ```
 
-Or with Go (1.26.2 or newer):
+#### Download from the releases page
+
+Prebuilt binaries are on the [releases page](https://github.com/efarrer/git-sd/releases).
+
+#### Go install
+
+Requires Go 1.26.2 or newer:
 ```bash
 go install github.com/efarrer/git-sd/cmd/git-sd@latest
 ```
