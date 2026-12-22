@@ -72,13 +72,14 @@ func TestSecondWatchIsRefusedAndNamesTheFile(t *testing.T) {
 	}
 
 	// Another process holds it: refused, with the pid, the start time and the file to remove.
-	writePID(t, dir, 4242, time.Date(2026, 10, 13, 9, 18, 0, 0, time.Local))
+	started := time.Now().Add(-time.Hour).Truncate(time.Second)
+	writePID(t, dir, 4242, started)
 	_, err = acquireWatch()
 	var running *watchRunningError
 	if err == nil || !errors.As(err, &running) {
 		t.Fatalf("a second watch is refused, got %v", err)
 	}
-	for _, want := range []string{"another git sd watch is already running", "pid 4242", "2026-10-13 09:18:00", "remove " + path} {
+	for _, want := range []string{"another git sd watch is already running", "pid 4242", started.Format("2006-01-02 15:04:05"), "remove " + path} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the message lacks %q:\n%s", want, err)
 		}
