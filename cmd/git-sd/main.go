@@ -95,7 +95,6 @@ Commands:
               branch (local only; backed up, auto-rolls back on conflict)
                 Options: --rollback [<n>] (restore backup n, 1 = newest),
                 --list (show backups)
-  --update    Install the latest release over this git-sd (macOS/Linux)
   watch       Watch the PRs' GitHub state and notify when it changes (runs
               until you stop it with Ctrl-C; read-only)
   notify-test Send a sample notification through sd.watch.notify-command and
@@ -108,6 +107,7 @@ Options:
               is answered by git itself, which looks for a man page)
   -h          Show this short summary
   --agent     Print a detailed, complete command reference for agents
+  --update    Install the latest release over this git-sd (macOS/Linux)
 
 Configuration (via git config):
   sd.status.legend [true|false]      Always show the status emoji legend (Default: false)
