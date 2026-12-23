@@ -108,7 +108,7 @@ Options:
   -h          Show this short summary
   --agent     Print a detailed, complete command reference for agents
   --update [<version>]
-              Install the latest release (or the given one, e.g. to roll back)
+              Install the latest release (or the given one, 0.4.0 or later, e.g. to roll back)
               over this git-sd (macOS/Linux)
 
 Configuration (via git config):

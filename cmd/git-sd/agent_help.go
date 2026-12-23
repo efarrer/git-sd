@@ -446,7 +446,8 @@ watch
   Usage:       git sd --update [<version>]
   Arguments:   <version>  optional, X.Y.Z with or without a leading 'v'.
                  Without it, the latest release. It may be older than the
-                 running one (a rollback). Anything else, or more than one
+                 running one (a rollback), but not older than 0.4.0 (the first
+                 release with --update). Anything else, or more than one
                  argument, is an error.
   Behavior:    Replaces the running git-sd with that GitHub release
                (verified against the release's SHA-256 checksums). One line on

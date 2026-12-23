@@ -19,6 +19,10 @@ import (
 
 const releaseDownloadBase = "https://github.com/efarrer/git-sd/releases/download"
 
+// minUpdateVersion is the first release with --update. An older one could not
+// update itself again, so --update <version> refuses to install it.
+const minUpdateVersion = "0.4.0"
+
 const maxDownload = 200 << 20 // far above a real archive (about 1.5 MB)
 
 // updateTarget parses --update's arguments: none means the latest release
@@ -31,6 +35,9 @@ func updateTarget(args []string) (string, error) {
 		v := strings.TrimPrefix(args[0], "v")
 		if !releaseVersion.MatchString(v) {
 			return "", fmt.Errorf("'%s' is not a release version (expected X.Y.Z)", args[0])
+		}
+		if newerVersion(minUpdateVersion, v) {
+			return "", fmt.Errorf("git-sd %s predates --update; the oldest version it can install is %s (use the install script for older releases)", v, minUpdateVersion)
 		}
 		return v, nil
 	default:

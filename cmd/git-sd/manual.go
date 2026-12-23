@@ -234,16 +234,18 @@ OPTIONS
               text, not just this manual's prose.
 
        --update [version]
-              Installs the latest release, or the given version (0.4.0 or
-              v0.4.0; one older than the running git-sd is a rollback), over
-              the running git-sd (macOS and Linux, amd64 and arm64): downloads
-              the release archive, checks its SHA-256 against the release's
-              checksums, and replaces the binary atomically. Prints "git-sd
-              <version> is already the latest release." (or "... is already
-              installed." for a given version) if there is nothing to do. It does not check how git-sd
-              was installed, only that its directory is writable; a git-sd
-              installed by a package manager should be updated by it. A running
-              'git sd watch' keeps the old version until restarted.
+              Installs the latest release, or the given version (as 0.4.1 or
+              v0.4.1), over the running git-sd (macOS and Linux, amd64 and
+              arm64). A version older than the running one is a rollback; one
+              older than 0.4.0, the first release with --update, is refused.
+              It downloads the release archive, checks its SHA-256 against the
+              release's checksums, and replaces the binary atomically. Prints
+              "git-sd <version> is already the latest release." (or "... is
+              already installed." for a given version) if there is nothing to
+              do. It does not check how git-sd was installed, only that its
+              directory is writable; a git-sd installed by a package manager
+              should be updated by it. A running 'git sd watch' keeps the old
+              version until restarted.
 
 CONFIGURATION
        Set with git config <key> <value> for the current project, or git config
