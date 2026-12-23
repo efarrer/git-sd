@@ -107,7 +107,9 @@ Options:
               is answered by git itself, which looks for a man page)
   -h          Show this short summary
   --agent     Print a detailed, complete command reference for agents
-  --update    Install the latest release over this git-sd (macOS/Linux)
+  --update [<version>]
+              Install the latest release (or the given one, e.g. to roll back)
+              over this git-sd (macOS/Linux)
 
 Configuration (via git config):
   sd.status.legend [true|false]      Always show the status emoji legend (Default: false)

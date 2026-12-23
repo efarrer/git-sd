@@ -68,3 +68,24 @@ func TestInstallReleaseRefusesABadChecksumAndKeepsTheOldBinary(t *testing.T) {
 		t.Errorf("exe = %q, want the old binary untouched", got)
 	}
 }
+
+func TestUpdateTarget(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+		ok   bool
+	}{
+		{nil, "", true},
+		{[]string{"0.4.0"}, "0.4.0", true},
+		{[]string{"v0.4.0"}, "0.4.0", true},
+		{[]string{"latest"}, "", false},
+		{[]string{"0.4"}, "", false},
+		{[]string{"../0.4.0"}, "", false},
+		{[]string{"0.4.0", "0.4.1"}, "", false},
+	} {
+		got, err := updateTarget(tc.args)
+		if got != tc.want || (err == nil) != tc.ok {
+			t.Errorf("updateTarget(%q) = %q, %v; want %q, ok=%v", tc.args, got, err, tc.want, tc.ok)
+		}
+	}
+}

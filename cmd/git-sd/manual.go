@@ -233,12 +233,14 @@ OPTIONS
               argument grammar and error conditions for every command in plain
               text, not just this manual's prose.
 
-       --update
-              Installs the latest release over the running git-sd (macOS and
-              Linux, amd64 and arm64): downloads the release archive, checks its
-              SHA-256 against the release's checksums, and replaces the binary
-              atomically. Prints "git-sd <version> is already the latest
-              release." if there is nothing newer. It does not check how git-sd
+       --update [version]
+              Installs the latest release, or the given version (0.4.0 or
+              v0.4.0; one older than the running git-sd is a rollback), over
+              the running git-sd (macOS and Linux, amd64 and arm64): downloads
+              the release archive, checks its SHA-256 against the release's
+              checksums, and replaces the binary atomically. Prints "git-sd
+              <version> is already the latest release." (or "... is already
+              installed." for a given version) if there is nothing to do. It does not check how git-sd
               was installed, only that its directory is writable; a git-sd
               installed by a package manager should be updated by it. A running
               'git sd watch' keeps the old version until restarted.

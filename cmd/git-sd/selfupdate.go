@@ -21,26 +21,50 @@ const releaseDownloadBase = "https://github.com/efarrer/git-sd/releases/download
 
 const maxDownload = 200 << 20 // far above a real archive (about 1.5 MB)
 
-// runUpdate is `git sd --update`: install the latest release over the running
-// binary. It trusts the user: it does not check how git-sd was installed, only
-// that the directory it lives in is writable.
+// updateTarget parses --update's arguments: none means the latest release
+// (""), one is a release version, with or without a leading "v".
+func updateTarget(args []string) (string, error) {
+	switch len(args) {
+	case 0:
+		return "", nil
+	case 1:
+		v := strings.TrimPrefix(args[0], "v")
+		if !releaseVersion.MatchString(v) {
+			return "", fmt.Errorf("'%s' is not a release version (expected X.Y.Z)", args[0])
+		}
+		return v, nil
+	default:
+		return "", fmt.Errorf("--update takes at most one version, got %d arguments", len(args))
+	}
+}
+
+// runUpdate is `git sd --update [<version>]`: install the latest release, or
+// the given one (older is fine: that is a rollback), over the running binary.
+// It trusts the user: it does not check how git-sd was installed, only that
+// the directory it lives in is writable.
 func runUpdate(args []string) {
-	if len(args) > 0 {
-		fmt.Printf("Error: --update takes no arguments, got '%s'\n", args[0])
+	target, err := updateTarget(args)
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
 		exitCleanly(1)
 	}
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" || runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
 		fmt.Printf("Error: there is no prebuilt git-sd for %s/%s\n", runtime.GOOS, runtime.GOARCH)
 		exitCleanly(1)
 	}
-	latest, err := latestRelease()
-	if err != nil {
-		fmt.Printf("Error: could not look up the latest release: %v\n", err)
-		exitCleanly(1)
-	}
 	current := currentVersion()
-	if current == latest {
-		fmt.Printf("git-sd %s is already the latest release.\n", latest)
+	if target == "" {
+		target, err = latestRelease()
+		if err != nil {
+			fmt.Printf("Error: could not look up the latest release: %v\n", err)
+			exitCleanly(1)
+		}
+		if current == target {
+			fmt.Printf("git-sd %s is already the latest release.\n", target)
+			return
+		}
+	} else if current == target {
+		fmt.Printf("git-sd %s is already installed.\n", target)
 		return
 	}
 	exe, err := os.Executable()
@@ -52,11 +76,11 @@ func runUpdate(args []string) {
 		exitCleanly(1)
 	}
 	archive := fmt.Sprintf("git-sd_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
-	if err := installRelease(releaseDownloadBase+"/v"+latest, archive, exe); err != nil {
-		fmt.Printf("Error: could not update git-sd: %v\n", err)
+	if err := installRelease(releaseDownloadBase+"/v"+target, archive, exe); err != nil {
+		fmt.Printf("Error: could not install git-sd %s: %v\n", target, err)
 		exitCleanly(1)
 	}
-	fmt.Printf("Updated git-sd %s -> %s. Restart a running 'git sd watch' to use it.\n", current, latest)
+	fmt.Printf("Updated git-sd %s -> %s. Restart a running 'git sd watch' to use it.\n", current, target)
 }
 
 func httpGet(url string) ([]byte, error) {

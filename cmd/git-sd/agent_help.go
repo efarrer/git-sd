@@ -443,13 +443,18 @@ watch
     git sd rebase --rollback 2
 
 --update
-  Usage:       git sd --update
-  Behavior:    Replaces the running git-sd with the latest GitHub release
+  Usage:       git sd --update [<version>]
+  Arguments:   <version>  optional, X.Y.Z with or without a leading 'v'.
+                 Without it, the latest release. It may be older than the
+                 running one (a rollback). Anything else, or more than one
+                 argument, is an error.
+  Behavior:    Replaces the running git-sd with that GitHub release
                (verified against the release's SHA-256 checksums). One line on
-               success, or "git-sd <v> is already the latest release.".
-               Errors (no network, unwritable directory, checksum mismatch)
-               print "Error: ..." and exit 1, leaving the old binary in place.
-               Not for scripts that pin a version: it always installs the latest.
+               success, or "git-sd <v> is already the latest release." (no
+               <version>) / "git-sd <v> is already installed." (<version>).
+               Errors (no network, no such release, unwritable directory,
+               checksum mismatch) print "Error: ..." and exit 1, leaving the
+               old binary in place. Scripts that pin a version should pass it.
 
 notify-test
   Usage:       git sd notify-test [--from <state>] [--to <state>] [--offline] [--list]
